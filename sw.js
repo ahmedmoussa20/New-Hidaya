@@ -1,5 +1,5 @@
 /* Hidaya performance cache — bump CACHE_VERSION when releasing changes. */
-const CACHE_VERSION = "hidaya-cache-v7";
+const CACHE_VERSION = "hidaya-cache-v8";
 const STATIC_CACHE = CACHE_VERSION + "-static";
 const PAGE_CACHE = CACHE_VERSION + "-pages";
 self.addEventListener("install", event => {
@@ -26,7 +26,7 @@ self.addEventListener("fetch", event => {
       const cache = await caches.open(PAGE_CACHE);
       try {
         const response = await fetch(request);
-        if (response && response.ok) cache.put(request, response.clone());
+        if (response && response.ok) await cache.put(request, response.clone());
         return response;
       } catch (_) {
         return (await cache.match(request)) || (await cache.match(new URL("./index.html", self.registration.scope).href)) || Response.error();
@@ -38,13 +38,10 @@ self.addEventListener("fetch", event => {
     event.respondWith((async () => {
       const cache = await caches.open(STATIC_CACHE);
       const cached = await cache.match(request);
-      if (cached) {
-        fetch(request).then(response => { if (response && response.ok) cache.put(request, response); }).catch(() => {});
-        return cached;
-      }
+      if (cached) return cached;
       try {
         const response = await fetch(request);
-        if (response && response.ok) cache.put(request, response.clone());
+        if (response && response.ok) await cache.put(request, response.clone());
         return response;
       } catch (_) { return Response.error(); }
     })());

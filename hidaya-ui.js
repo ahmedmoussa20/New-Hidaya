@@ -1,6 +1,47 @@
 /* Shared navigation helper: explicit home links always reach their configured destination. */
 (function(){
   "use strict";
+
+  const storage = {
+    get(key, fallback = null) {
+      try {
+        const value = window.localStorage.getItem(key);
+        return value === null ? fallback : value;
+      } catch (_) {
+        return fallback;
+      }
+    },
+    set(key, value) {
+      try {
+        window.localStorage.setItem(key, String(value));
+        return true;
+      } catch (_) {
+        return false;
+      }
+    },
+    remove(key) {
+      try {
+        window.localStorage.removeItem(key);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+  };
+
+  const core = window.HidayaCore || {};
+  core.storage = storage;
+  core.getLanguage = (fallback = "ar") => {
+    const value = String(storage.get("hidayaLang", fallback) || fallback).toLowerCase();
+    return value === "en" ? "en" : "ar";
+  };
+  core.setLanguage = (language, shouldNotify = true) => {
+    const next = language === "en" ? "en" : "ar";
+    storage.set("hidayaLang", next);
+    if (shouldNotify) window.dispatchEvent(new Event("hidayaLanguageChanged"));
+    return next;
+  };
+  window.HidayaCore = core;
   document.addEventListener("click",function(event){
     const control=event.target && event.target.closest ? event.target.closest("[data-hidaya-back]") : null;
     if(!control || control.hasAttribute("data-hidaya-no-back"))return;
@@ -78,7 +119,7 @@
   };
   const pageCopyReverse = Object.fromEntries(Object.entries(pageCopy).map(([ar,en])=>[en,ar]));
   function applyPageLanguage(){
-    const ar = (localStorage.getItem("hidayaLang") || "ar") === "ar";
+    const ar = core.getLanguage("ar") === "ar";
     document.documentElement.lang = ar ? "ar" : "en";
     document.documentElement.dir = ar ? "rtl" : "ltr";
     const toggle = document.getElementById("hidayaPageLangToggle");
@@ -86,6 +127,8 @@
     const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
     let node;
     while((node=walker.nextNode())){
+      const parent = node.parentElement;
+      if(parent && parent.closest("script,style,noscript,textarea,code,pre")) continue;
       const raw=node.nodeValue, trimmed=raw.trim();
       if(!trimmed) continue;
       const translated=ar ? pageCopyReverse[trimmed] : pageCopy[trimmed];
@@ -100,7 +143,7 @@
     });
   }
   const pageToggle=document.getElementById("hidayaPageLangToggle");
-  if(pageToggle) pageToggle.addEventListener("click",()=>{localStorage.setItem("hidayaLang",(localStorage.getItem("hidayaLang")||"ar")==="ar"?"en":"ar");applyPageLanguage()});
+  if(pageToggle) pageToggle.addEventListener("click",()=>{core.setLanguage(core.getLanguage("ar")==="ar"?"en":"ar");applyPageLanguage()});
   window.addEventListener("hidayaLanguageChanged",applyPageLanguage);
   if(pageToggle){
     let languageUpdateQueued=false;

@@ -1248,61 +1248,7 @@ html.hidaya-motion-back ::view-transition-new(root){animation-name:hidaya-page-i
 <div class="prayer-status" id="hidayaPrayerStatus" role="status"></div>
 </div>
 </section>
-<script>
-(function(){
-  const API='https://api.aladhan.com/v1/timings';
-  const method=5;
-  const prayerNames=['Fajr','Dhuhr','Asr','Maghrib','Isha'];
-  const els={
-    location:document.getElementById('hidayaPrayerLocation'),date:document.getElementById('hidayaPrayerDate'),
-    next:document.getElementById('hidayaNextPrayer'),countdown:document.getElementById('hidayaCountdown'),status:document.getElementById('hidayaPrayerStatus')
-  };
-  const times={}; let timer=null; let meta={};
-  const pad=n=>String(n).padStart(2,'0');
-  function setStatus(msg,error=false){els.status.textContent=msg||'';els.status.classList.toggle('error',error)}
-  function parseTime(t){const m=String(t||'').match(/^(\d{1,2}):(\d{2})/);return m?{h:+m[1],m:+m[2]}:null}
-  function format12(t){const p=parseTime(t);if(!p)return '--:--';let h=p.h%12||12;return h+':'+pad(p.m)+' '+(p.h>=12?'PM':'AM')}
-  function dateKey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
-  function updateDate(){const d=new Date();els.date.textContent=d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
-  function renderTimes(){
-    prayerNames.forEach(n=>{
-      const formatted=format12(times[n]);
-      const el=document.getElementById('hidaya'+n);if(el)el.textContent=formatted;
-      const tl=document.querySelector('[data-timeline-time="'+n+'"]');if(tl)tl.textContent=formatted;
-    });
-    updateDate();
-  }
-  function updateNext(){
-    const now=new Date(); let next=null; let nextDate=new Date(now);
-    prayerNames.forEach(n=>{const p=parseTime(times[n]);if(!p)return;const d=new Date(now);d.setHours(p.h,p.m,0,0);if(d<=now)return; if(!next||d<next){next=d;next.name=n;}});
-    if(!next){
-      const tomorrow=new Date(now);tomorrow.setDate(now.getDate()+1);const p=parseTime(times.Fajr);if(p){tomorrow.setHours(p.h,p.m,0,0);next=tomorrow;next.name='Fajr';}
-    }
-    document.querySelectorAll('.prayer-card').forEach(c=>c.classList.toggle('active',next&&c.dataset.prayer===next.name));
-    document.querySelectorAll('[data-timeline-prayer]').forEach(c=>c.classList.toggle('active',next&&c.dataset.timelinePrayer===next.name));
-    const nextTimeEl=document.getElementById('hidayaNextPrayerTime');
-    if(!next){els.next.textContent='Prayer times unavailable';els.countdown.textContent='--:--:--';if(nextTimeEl)nextTimeEl.textContent='--:--';return}
-    els.next.textContent=next.name;
-    if(nextTimeEl)nextTimeEl.textContent=format12(times[next.name]);
-    const diff=Math.max(0,next-new Date());const sec=Math.floor(diff/1000);els.countdown.textContent=pad(Math.floor(sec/3600))+':'+pad(Math.floor(sec/60)%60)+':'+pad(sec%60);
-  }
-  async function loadByCoords(lat,lon,label){
-    setStatus('Updating prayer times…');
-    const url=API+'?latitude='+encodeURIComponent(lat)+'&longitude='+encodeURIComponent(lon)+'&method='+method+'&school=0';
-    try{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('API request failed');const j=await r.json();if(!j.data||!j.data.timings)throw new Error('Invalid API response');Object.assign(times,j.data.timings);meta=j.data.meta||{};els.location.textContent=label||meta.timezone||'Your location';const bl=document.getElementById('hidayaBottomLocation');if(bl)bl.textContent=els.location.textContent;renderTimes();updateNext();setStatus('');localStorage.setItem('hidayaPrayerLocation',JSON.stringify({lat,lon,label:els.location.textContent}));}
-    catch(e){setStatus('Could not load prayer times. Please try again.',true);}
-  }
-  function loadCairo(){loadByCoords(30.0444,31.2357,'Cairo, Egypt')}
-  function useLocation(){
-    if(!navigator.geolocation){setStatus('Location is not supported by this browser.',true);return}
-    setStatus('Requesting your location…');navigator.geolocation.getCurrentPosition(p=>loadByCoords(p.coords.latitude,p.coords.longitude,'Your location'),()=>setStatus('Location permission was not granted. Showing Cairo.',true),{enableHighAccuracy:true,timeout:10000,maximumAge:300000});
-  }
-  document.getElementById('hidayaUseLocation').addEventListener('click',useLocation);
-  document.getElementById('hidayaRefreshPrayer').addEventListener('click',()=>{const saved=JSON.parse(localStorage.getItem('hidayaPrayerLocation')||'null');saved?loadByCoords(saved.lat,saved.lon,saved.label):loadCairo();});
-  document.getElementById('hidayaChangeCity').addEventListener('click',()=>{const city=prompt('Enter city and country, for example: Cairo, Egypt');if(!city)return;setStatus('Loading '+city+'…');fetch('https://api.aladhan.com/v1/timingsByAddress?address='+encodeURIComponent(city)+'&method='+method+'&school=0',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error();return r.json()}).then(j=>{if(!j.data||!j.data.timings)throw new Error();Object.assign(times,j.data.timings);els.location.textContent=city;const bl=document.getElementById('hidayaBottomLocation');if(bl)bl.textContent=city;renderTimes();updateNext();setStatus('');}).catch(()=>setStatus('Could not find this city. Try again.',true));});
-  updateDate(); loadCairo(); clearInterval(timer); timer=setInterval(()=>{updateDate();updateNext();},1000);
-})();
-</script>
+<script src="./hidaya-prayer.js" defer></script>
 <script>
 (function(){
   const AUDIO_BASE='https://cdn.jsdelivr.net/gh/Kiwifu/adhan-mp3@main/';
